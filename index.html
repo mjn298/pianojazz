@@ -491,11 +491,22 @@
         return sortAsc ? cmp : -cmp;
       }
 
+      function isSourced(ep) {
+        return Boolean(ep.sourced || ep.url || ep.youtube_url);
+      }
+
+      function makeSep() {
+        const sep = document.createElement("span");
+        sep.className = "sep";
+        sep.textContent = "·";
+        return sep;
+      }
+
       function render() {
         closePopover();
         const q = searchInput.value.trim().toLowerCase();
         const filtered = episodes.filter(ep => {
-          if (activeFilter !== "all" && String(ep.sourced) !== activeFilter) return false;
+          if (activeFilter !== "all" && String(isSourced(ep)) !== activeFilter) return false;
           if (!q) return true;
           const yrText = ep.original_air_year === null ? "undated" : String(ep.original_air_year);
           const bcText = ep.broadcast_date || "";
@@ -517,8 +528,9 @@
 
         const frag = document.createDocumentFragment();
         for (const ep of filtered) {
+          const sourced = isSourced(ep);
           const tr = document.createElement("tr");
-          tr.className = ep.sourced ? "sourced" : "missing";
+          tr.className = sourced ? "sourced" : "missing";
 
           const tdEp = document.createElement("td");
           const epBtn = document.createElement("button");
@@ -566,18 +578,25 @@
           const tdLink = document.createElement("td");
           tdLink.className = "link-col";
 
-          const issuePrefix = ep.sourced ? "Report on episode" : "Report on lost episode";
+          const issuePrefix = sourced ? "Report on episode" : "Report on lost episode";
           const issueTitle = `${issuePrefix} - ${ep.episode} - ${yrTitle} - Episode Id: ${ep.id}`;
           const issueUrl = `${REPO_ISSUES_URL}?${new URLSearchParams({ title: issueTitle })}`;
           const issueLink = makeLink(issueUrl, "or open an issue", "issue-link");
 
-          if (ep.sourced) {
-            tdLink.appendChild(makeLink(ep.url, "link"));
-            const sep = document.createElement("span");
-            sep.className = "sep";
-            sep.textContent = "·";
+          if (sourced) {
+            const sourceLinks = [];
+            if (ep.url) sourceLinks.push(makeLink(ep.url, "link"));
+            if (ep.youtube_url) sourceLinks.push(makeLink(ep.youtube_url, "YouTube"));
+            sourceLinks.forEach((lnk, idx) => {
+              if (idx > 0) {
+                tdLink.appendChild(document.createTextNode(" "));
+                tdLink.appendChild(makeSep());
+                tdLink.appendChild(document.createTextNode(" "));
+              }
+              tdLink.appendChild(lnk);
+            });
             tdLink.appendChild(document.createTextNode(" "));
-            tdLink.appendChild(sep);
+            tdLink.appendChild(makeSep());
             tdLink.appendChild(document.createTextNode(" "));
             tdLink.appendChild(issueLink);
           } else {
@@ -636,10 +655,14 @@
         .then(data => {
           episodes = data;
           const total = episodes.length;
-          const sourced = episodes.filter(e => e.sourced).length;
+          const sourced = episodes.filter(isSourced).length;
+          const nprCount = episodes.filter(e => Boolean(e.url)).length;
+          const ytCount = episodes.filter(e => Boolean(e.youtube_url)).length;
+          const bothCount = episodes.filter(e => Boolean(e.url && e.youtube_url)).length;
           const missing = total - sourced;
+          const bothNote = bothCount > 0 ? ` (${bothCount} on both)` : "";
           summaryCounts.textContent =
-            `I could find references to ${total} episodes ordered by original air year. ${sourced} are linked from NPR (thank you public radio!), and ${missing} are missing. This count is not definitive nor exhaustive!`;
+            `I could find references to ${total} episodes ordered by original air year. ${sourced} are available — ${nprCount} linked from NPR (thank you public radio!) and ${ytCount} on YouTube${bothNote} — and ${missing} are missing. This count is not definitive nor exhaustive!`;
           filterButtons[0].textContent = `All (${total})`;
           filterButtons[1].textContent = `Available (${sourced})`;
           filterButtons[2].textContent = `Missing (${missing})`;
