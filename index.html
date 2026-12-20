@@ -156,6 +156,95 @@
     .issue-link:hover {
       color: #1e40af;
     }
+    .rec-date {
+      display: block;
+      color: var(--muted);
+      font-size: 0.78rem;
+    }
+    tbody tr {
+      cursor: pointer;
+    }
+    .ep-title-btn {
+      all: unset;
+      cursor: pointer;
+      display: inline;
+      font: inherit;
+      color: inherit;
+    }
+    .ep-title-btn:hover,
+    .ep-title-btn:focus-visible {
+      text-decoration: underline;
+      text-decoration-style: dotted;
+      text-underline-offset: 3px;
+    }
+    .ep-tracks-hint {
+      margin-left: 0.4rem;
+      color: var(--muted);
+      font-size: 0.76rem;
+      white-space: nowrap;
+    }
+    .setlist-popover {
+      position: fixed;
+      z-index: 1000;
+      width: min(420px, calc(100vw - 24px));
+      max-height: min(360px, calc(100vh - 24px));
+      overflow-y: auto;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      box-shadow: 0 12px 32px rgba(28, 27, 24, 0.16), 0 2px 6px rgba(28, 27, 24, 0.08);
+      padding: 0.9rem 1rem;
+      display: none;
+    }
+    .setlist-popover.open {
+      display: block;
+    }
+    .setlist-popover-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 0.75rem;
+      margin-bottom: 0.5rem;
+      padding-bottom: 0.45rem;
+      border-bottom: 1px solid var(--border);
+    }
+    .setlist-popover-title {
+      font-weight: 600;
+      font-size: 0.95rem;
+      margin: 0;
+    }
+    .setlist-popover-meta {
+      color: var(--muted);
+      font-size: 0.8rem;
+      margin: 0.15rem 0 0;
+    }
+    .setlist-popover-close {
+      all: unset;
+      cursor: pointer;
+      color: var(--muted);
+      font-size: 1.2rem;
+      line-height: 1;
+      padding: 0.1rem 0.3rem;
+      border-radius: 4px;
+    }
+    .setlist-popover-close:hover {
+      background: var(--hover-bg);
+      color: var(--text);
+    }
+    .setlist-list {
+      margin: 0.35rem 0 0;
+      padding-left: 1.25rem;
+      color: var(--text);
+      font-size: 0.85rem;
+    }
+    .setlist-list li {
+      margin: 0.2rem 0;
+    }
+    .setlist-empty {
+      color: var(--muted);
+      font-size: 0.85rem;
+      margin: 0.35rem 0 0;
+    }
     .status-row td {
       color: var(--muted);
       text-align: center;
@@ -174,7 +263,11 @@
     <p class="subtitle">
       <span id="summary-counts">Loading episodes…</span>
       (<a href="https://www.npr.org/series/15773266/marian-mcpartland-s-piano-jazz" target="_blank" rel="noopener noreferrer">NPR Piano Jazz series</a>.
-      Airdates are cross-referenced with <a href="https://en.wikipedia.org/wiki/Piano_Jazz" target="_blank" rel="noopener noreferrer">Wikipedia</a>).
+      Airdates and set lists are cross-referenced with <a href="https://en.wikipedia.org/wiki/Piano_Jazz" target="_blank" rel="noopener noreferrer">Wikipedia</a> and Dr. Michael Frohne's sessiongraphy at <a href="https://jazzrealities.blogspot.com/" target="_blank" rel="noopener noreferrer">jazzrealities.blogspot.com</a>
+      (<a href="https://jazzrealities.blogspot.com/2016/09/npr-piano-jazz-sessiongraphy-part-i.html" target="_blank" rel="noopener noreferrer">Part I</a>,
+      <a href="https://jazzrealities.blogspot.com/2016/09/npr-piano-jazz-sessiongraphy-ii-1990.html" target="_blank" rel="noopener noreferrer">II</a>,
+      <a href="https://jazzrealities.blogspot.com/2016/09/npr-piano-jazz-sessiongraphy-part-iii.html" target="_blank" rel="noopener noreferrer">III</a>,
+      <a href="https://jazzrealities.blogspot.com/2016/05/2010-0101-marianmcpartland-john-lewis.html" target="_blank" rel="noopener noreferrer">IV</a>)).
       <br></br>
       NPR organizes these in an annoying way, and I want to source the entire collection and make it easy to find. 
       <br></br>
@@ -184,7 +277,7 @@
     </p>
 
     <div class="controls">
-      <input type="search" id="search" placeholder="Filter by episode, year, or Wikipedia date…" aria-label="Filter episodes">
+      <input type="search" id="search" placeholder="Filter by episode, song title, year, or date…" aria-label="Filter episodes">
       <div class="filters" role="group" aria-label="Filter by availability">
         <button type="button" data-filter="all" class="active">All</button>
         <button type="button" data-filter="true">Available</button>
@@ -198,7 +291,7 @@
         <thead>
           <tr>
             <th class="sortable" data-sort="episode">Episode</th>
-            <th class="sortable" data-sort="year">Original Air Year &#9650;</th>
+            <th class="sortable" data-sort="year">Original Air Date &#9650;</th>
             <th>Wikipedia Cross-Ref</th>
             <th>Link</th>
           </tr>
@@ -210,9 +303,11 @@
     </div>
 
     <p class="footnote">
-      * Year reflects the recording/session date where no separate original broadcast date was stated.
+      * Year reflects the recording/session date where no separate original broadcast date was stated. Click any episode to view its set list.
     </p>
   </main>
+
+  <div id="setlist-popover" class="setlist-popover" role="dialog" aria-modal="false" aria-label="Episode set list"></div>
 
   <script>
     (() => {
@@ -223,11 +318,102 @@
       const visibleCount = document.getElementById("visible-count");
       const summaryCounts = document.getElementById("summary-counts");
       const headers = document.querySelectorAll("thead th.sortable");
+      const popover = document.getElementById("setlist-popover");
 
       let episodes = [];
       let activeFilter = "all";
       let sortCol = "year";
       let sortAsc = true;
+      let openEpisodeId = null;
+
+      function closePopover() {
+        popover.classList.remove("open");
+        openEpisodeId = null;
+      }
+
+      function showPopover(ep, anchorEl) {
+        if (openEpisodeId === ep.id && popover.classList.contains("open")) {
+          closePopover();
+          return;
+        }
+        openEpisodeId = ep.id;
+
+        const header = document.createElement("div");
+        header.className = "setlist-popover-header";
+
+        const titleWrap = document.createElement("div");
+        const title = document.createElement("p");
+        title.className = "setlist-popover-title";
+        title.textContent = ep.episode;
+
+        const metaParts = [];
+        if (ep.broadcast_date) metaParts.push(`Broadcast: ${ep.broadcast_date}`);
+        else if (ep.original_air_year !== null) metaParts.push(`Year: ${ep.original_air_year}`);
+        if (ep.recording_date) metaParts.push(`Recorded: ${ep.recording_date}`);
+        if (metaParts.length) {
+          const meta = document.createElement("p");
+          meta.className = "setlist-popover-meta";
+          meta.textContent = metaParts.join(" · ");
+          titleWrap.append(title, meta);
+        } else {
+          titleWrap.append(title);
+        }
+
+        const closeBtn = document.createElement("button");
+        closeBtn.type = "button";
+        closeBtn.className = "setlist-popover-close";
+        closeBtn.setAttribute("aria-label", "Close set list");
+        closeBtn.textContent = "×";
+        closeBtn.addEventListener("click", closePopover);
+
+        header.append(titleWrap, closeBtn);
+
+        const frag = document.createDocumentFragment();
+        frag.appendChild(header);
+
+        if (Array.isArray(ep.setlist) && ep.setlist.length > 0) {
+          const ol = document.createElement("ol");
+          ol.className = "setlist-list";
+          for (const song of ep.setlist) {
+            const li = document.createElement("li");
+            li.textContent = song;
+            ol.appendChild(li);
+          }
+          frag.appendChild(ol);
+        } else {
+          const empty = document.createElement("p");
+          empty.className = "setlist-empty";
+          empty.textContent = "No set list recorded yet.";
+          frag.appendChild(empty);
+        }
+
+        popover.replaceChildren(frag);
+        popover.classList.add("open");
+
+        // Position cleanly above/below the clicked episode without shifting page layout
+        const rect = anchorEl.getBoundingClientRect();
+        const popRect = popover.getBoundingClientRect();
+        const margin = 12;
+        let left = Math.min(rect.left, window.innerWidth - popRect.width - margin);
+        left = Math.max(margin, left);
+        let top = rect.bottom + 6;
+        if (top + popRect.height > window.innerHeight - margin) {
+          top = Math.max(margin, rect.top - popRect.height - 6);
+        }
+        popover.style.left = `${left}px`;
+        popover.style.top = `${top}px`;
+      }
+
+      document.addEventListener("click", e => {
+        if (!popover.classList.contains("open")) return;
+        if (popover.contains(e.target)) return;
+        if (e.target.closest("#episodes-table tbody tr")) return;
+        closePopover();
+      });
+      document.addEventListener("keydown", e => {
+        if (e.key === "Escape") closePopover();
+      });
+      window.addEventListener("resize", closePopover);
 
       function makeLink(href, text, className) {
         const a = document.createElement("a");
@@ -239,6 +425,14 @@
         return a;
       }
 
+      function sortKeyDate(ep) {
+        if (ep.original_air_year === null) return "9999-99-99";
+        const bd = ep.broadcast_date || "";
+        if (/^\d{4}-\d{2}-\d{2}$/.test(bd)) return bd;
+        if (/^\d{4}-\d{2}$/.test(bd)) return `${bd}-99`;
+        return `${String(ep.original_air_year).padStart(4, "0")}-99-99`;
+      }
+
       function compareEpisodes(a, b) {
         if (sortCol === "year") {
           const ya = a.original_air_year ?? 9999;
@@ -246,7 +440,9 @@
           // Always keep Undated entries at the end
           if (ya === 9999 && yb !== 9999) return 1;
           if (yb === 9999 && ya !== 9999) return -1;
-          if (ya !== yb) return sortAsc ? ya - yb : yb - ya;
+          const da = sortKeyDate(a);
+          const db = sortKeyDate(b);
+          if (da !== db) return sortAsc ? da.localeCompare(db) : db.localeCompare(da);
           return a.episode.localeCompare(b.episode);
         }
         const cmp = a.episode.localeCompare(b.episode);
@@ -254,16 +450,24 @@
       }
 
       function render() {
+        closePopover();
         const q = searchInput.value.trim().toLowerCase();
         const filtered = episodes.filter(ep => {
           if (activeFilter !== "all" && String(ep.sourced) !== activeFilter) return false;
           if (!q) return true;
           const yrText = ep.original_air_year === null ? "undated" : String(ep.original_air_year);
+          const bcText = ep.broadcast_date || "";
+          const recText = ep.recording_date || "";
           const wikiText = ep.wikipedia_cross_ref || "";
+          const setlistMatch =
+            Array.isArray(ep.setlist) && ep.setlist.some(song => song.toLowerCase().includes(q));
           return (
             ep.episode.toLowerCase().includes(q) ||
             yrText.includes(q) ||
-            wikiText.toLowerCase().includes(q)
+            bcText.includes(q) ||
+            recText.includes(q) ||
+            wikiText.toLowerCase().includes(q) ||
+            setlistMatch
           );
         });
 
@@ -275,17 +479,42 @@
           tr.className = ep.sourced ? "sourced" : "missing";
 
           const tdEp = document.createElement("td");
-          tdEp.textContent = ep.episode;
+          const epBtn = document.createElement("button");
+          epBtn.type = "button";
+          epBtn.className = "ep-title-btn";
+          epBtn.textContent = ep.episode;
+          tdEp.appendChild(epBtn);
+
+          if (Array.isArray(ep.setlist) && ep.setlist.length > 0) {
+            const hint = document.createElement("span");
+            hint.className = "ep-tracks-hint";
+            hint.textContent = `(${ep.setlist.length} tracks)`;
+            tdEp.appendChild(hint);
+          }
+
+          tr.addEventListener("click", e => {
+            if (e.target.closest("a")) return;
+            showPopover(ep, tdEp);
+          });
 
           const tdYear = document.createElement("td");
           tdYear.className = "year";
           const yrTitle = ep.original_air_year === null ? "Undated" : String(ep.original_air_year);
-          tdYear.textContent =
+          const airDisplay =
             ep.original_air_year === null
               ? "Undated"
-              : ep.year_is_recording_year_only
-                ? `${ep.original_air_year}*`
-                : String(ep.original_air_year);
+              : ep.broadcast_date
+                ? ep.broadcast_date
+                : ep.year_is_recording_year_only
+                  ? `${ep.original_air_year}*`
+                  : String(ep.original_air_year);
+          tdYear.appendChild(document.createTextNode(airDisplay));
+          if (ep.recording_date && ep.recording_date !== airDisplay) {
+            const recSpan = document.createElement("span");
+            recSpan.className = "rec-date";
+            recSpan.textContent = `Rec. ${ep.recording_date}`;
+            tdYear.appendChild(recSpan);
+          }
 
           const tdWiki = document.createElement("td");
           tdWiki.className = "wiki";
@@ -326,7 +555,7 @@
         visibleCount.textContent = `Showing ${filtered.length}`;
 
         headers.forEach(h => {
-          const base = h.dataset.sort === "year" ? "Original Air Year" : "Episode";
+          const base = h.dataset.sort === "year" ? "Original Air Date" : "Episode";
           h.innerHTML =
             h.dataset.sort === sortCol
               ? `${base} ${sortAsc ? "&#9650;" : "&#9660;"}`
