@@ -164,6 +164,9 @@
     tbody tr {
       cursor: pointer;
     }
+    tbody tr.active-row {
+      background: #e9effd !important;
+    }
     .ep-title-btn {
       all: unset;
       cursor: pointer;
@@ -177,11 +180,40 @@
       text-decoration-style: dotted;
       text-underline-offset: 3px;
     }
-    .ep-tracks-hint {
-      margin-left: 0.4rem;
-      color: var(--muted);
-      font-size: 0.76rem;
+    .setlist-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.25rem;
+      margin-left: 0.5rem;
+      padding: 0.12rem 0.5rem;
+      border: 1px solid #d4cfc3;
+      border-radius: 999px;
+      background: #f5f3ed;
+      color: #3d3a33;
+      font-size: 0.75rem;
+      font-weight: 500;
+      line-height: 1.4;
       white-space: nowrap;
+      cursor: pointer;
+      vertical-align: middle;
+      transition: background 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+    }
+    tbody tr:hover .setlist-pill,
+    .setlist-pill:hover,
+    .setlist-pill:focus-visible {
+      background: #e9effd;
+      border-color: #93b4f5;
+      color: var(--accent);
+    }
+    tbody tr.active-row .setlist-pill {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+    .table-hint {
+      margin: 0 0 0.5rem;
+      color: var(--muted);
+      font-size: 0.84rem;
     }
     .setlist-popover {
       position: fixed;
@@ -286,6 +318,8 @@
       <span class="count" id="visible-count"></span>
     </div>
 
+    <p class="table-hint">Click any episode (or its <strong>♪ Set list</strong> button) to preview the set list.</p>
+
     <div class="table-wrap">
       <table id="episodes-table">
         <thead>
@@ -325,17 +359,25 @@
       let sortCol = "year";
       let sortAsc = true;
       let openEpisodeId = null;
+      let activeRow = null;
 
       function closePopover() {
         popover.classList.remove("open");
+        if (activeRow) {
+          activeRow.classList.remove("active-row");
+          activeRow = null;
+        }
         openEpisodeId = null;
       }
 
-      function showPopover(ep, anchorEl) {
+      function showPopover(ep, anchorEl, rowEl) {
         if (openEpisodeId === ep.id && popover.classList.contains("open")) {
           closePopover();
           return;
         }
+        if (activeRow) activeRow.classList.remove("active-row");
+        activeRow = rowEl;
+        if (activeRow) activeRow.classList.add("active-row");
         openEpisodeId = ep.id;
 
         const header = document.createElement("div");
@@ -486,15 +528,16 @@
           tdEp.appendChild(epBtn);
 
           if (Array.isArray(ep.setlist) && ep.setlist.length > 0) {
-            const hint = document.createElement("span");
-            hint.className = "ep-tracks-hint";
-            hint.textContent = `(${ep.setlist.length} tracks)`;
-            tdEp.appendChild(hint);
+            const pill = document.createElement("button");
+            pill.type = "button";
+            pill.className = "setlist-pill";
+            pill.textContent = `♪ Set list (${ep.setlist.length})`;
+            tdEp.appendChild(pill);
           }
 
           tr.addEventListener("click", e => {
             if (e.target.closest("a")) return;
-            showPopover(ep, tdEp);
+            showPopover(ep, tdEp, tr);
           });
 
           const tdYear = document.createElement("td");
