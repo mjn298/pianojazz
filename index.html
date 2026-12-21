@@ -492,7 +492,7 @@
       }
 
       function isSourced(ep) {
-        return Boolean(ep.sourced || ep.url || ep.youtube_url);
+        return Boolean(ep.sourced || ep.url || ep.youtube_url || ep.pbs_url);
       }
 
       function makeSep() {
@@ -587,6 +587,7 @@
             const sourceLinks = [];
             if (ep.url) sourceLinks.push(makeLink(ep.url, "link"));
             if (ep.youtube_url) sourceLinks.push(makeLink(ep.youtube_url, "YouTube"));
+            if (ep.pbs_url) sourceLinks.push(makeLink(ep.pbs_url, "PBS"));
             sourceLinks.forEach((lnk, idx) => {
               if (idx > 0) {
                 tdLink.appendChild(document.createTextNode(" "));
@@ -658,11 +659,21 @@
           const sourced = episodes.filter(isSourced).length;
           const nprCount = episodes.filter(e => Boolean(e.url)).length;
           const ytCount = episodes.filter(e => Boolean(e.youtube_url)).length;
-          const bothCount = episodes.filter(e => Boolean(e.url && e.youtube_url)).length;
+          const pbsCount = episodes.filter(e => Boolean(e.pbs_url)).length;
+          const multiCount = episodes.filter(
+            e => [e.url, e.youtube_url, e.pbs_url].filter(Boolean).length > 1
+          ).length;
           const missing = total - sourced;
-          const bothNote = bothCount > 0 ? ` (${bothCount} on both)` : "";
+          const sourceParts = [`${nprCount} linked from NPR (thank you public radio!)`];
+          if (ytCount > 0) sourceParts.push(`${ytCount} on YouTube`);
+          if (pbsCount > 0) sourceParts.push(`${pbsCount} on PBS`);
+          const sourcesJoined =
+            sourceParts.length > 2
+              ? `${sourceParts.slice(0, -1).join(", ")}, and ${sourceParts[sourceParts.length - 1]}`
+              : sourceParts.join(" and ");
+          const multiNote = multiCount > 0 ? ` (${multiCount} on multiple)` : "";
           summaryCounts.textContent =
-            `I could find references to ${total} episodes ordered by original air year. ${sourced} are available — ${nprCount} linked from NPR (thank you public radio!) and ${ytCount} on YouTube${bothNote} — and ${missing} are missing. This count is not definitive nor exhaustive!`;
+            `I could find references to ${total} episodes ordered by original air year. ${sourced} are available — ${sourcesJoined}${multiNote} — and ${missing} are missing. This count is not definitive nor exhaustive!`;
           filterButtons[0].textContent = `All (${total})`;
           filterButtons[1].textContent = `Available (${sourced})`;
           filterButtons[2].textContent = `Missing (${missing})`;
